@@ -254,7 +254,7 @@ const HEALTH_BAR_HEIGHT = 2;
 const HEALTH_BAR_MIN_WIDTH = 10;
 /** Gap between the bottom of an enemy's square bounding box and its bar. */
 const HEALTH_BAR_GAP = 3;
-const HEALTH_BAR_FILL = '#39ff88';
+export const HEALTH_BAR_FILL = '#39ff88';
 const HEALTH_BAR_BACK = 'rgba(10, 14, 20, 0.85)';
 
 /**

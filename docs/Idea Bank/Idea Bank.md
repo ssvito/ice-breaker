@@ -94,7 +94,7 @@ New category. The [Roster](../Design/Roster.md) is a table of questions the game
 
 New category, and it exists because nothing in `docs/` had mentioned accessibility once. That is the reason to open it, not a claim that anything below is urgent.
 
-- The palette is green and magenta on near-black, close to the worst available pair for the most common color blindness, and magenta is the one carrying *damage* - the signal that has to land. [Theme](../Design/Theme.md) keeps the palette strict and small and the pixel-strings are palette-mapped by construction, so this is a table substitution rather than an art pass. **Ranked 2026-09-12**: sequence item 4, where a table substitution rides along with the art pass.
+- The palette is green and magenta on near-black, close to the worst available pair for the most common color blindness, and magenta is the one carrying *damage* - the signal that has to land. [Theme](../Design/Theme.md) keeps the palette strict and small and the pixel-strings are palette-mapped by construction, so this is a table substitution rather than an art pass. **Ranked 2026-09-12**: sequence item 4, where a table substitution rides along with the art pass. **Refuted in v1.10** (2026-11-28): simulated, green and magenta stay as far apart under deuteranopia as pure red and green do for normal vision. The pair that collides is green against amber, and it is gated in `tests/palette.test.ts` rather than swapped - see [Roadmap](../Roadmap.md).
 - Reduced motion - the glitch-scatter kill, the marching chevrons on the armed port, and the screen shake the hit-feedback bullet wants. `prefers-reduced-motion` is one media query, and the effects already live in a module of their own.
 
 ## Engineering / learning modules (the project's actual driver)
