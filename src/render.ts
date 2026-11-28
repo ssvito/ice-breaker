@@ -92,10 +92,20 @@ export function prerenderBoard(level: LevelData): HTMLCanvasElement {
   return canvas;
 }
 
+/**
+ * The sprite for a tower at its tier. Tier 1 is the plain name, because everything that
+ * draws a tower nobody has upgraded - the build menu, the placement ghost - uses it; tiers
+ * 2 and 3 are their own sprites in `gen-sprites.mjs`. This replaced the procedural pips
+ * [Tower Panel](../docs/Design/Tower%20Panel.md) left as the stand-in in v1.2.
+ */
+export function towerSprite(tower: Pick<Tower, 'kind' | 'tier'>): SpriteName {
+  return (tower.tier > 1 ? `${tower.kind}T${tower.tier}` : tower.kind) as SpriteName;
+}
+
 export function drawTowers(ctx: CanvasRenderingContext2D, towers: Tower[], timeMs: number): void {
   for (const tower of towers) {
     const { x: cx, y: cy } = tileCenter(tower.x, tower.y);
-    const name = tower.kind as SpriteName;
+    const name = towerSprite(tower);
 
     ctx.globalAlpha = tower.overclock?.state === 'overheated' ? 0.4 : 1;
     drawSprite(ctx, name, tower.flashMs > 0 ? 1 : 0, cx, cy);
@@ -119,23 +129,6 @@ export function drawTowers(ctx: CanvasRenderingContext2D, towers: Tower[], timeM
       ctx.strokeStyle = '#fff9b0';
       ctx.lineWidth = 1;
       ctx.strokeRect(Math.round(cx - w / 2) - 1, Math.round(cy - h / 2) - 1, w + 2, h + 2);
-    }
-
-    // Tier tell is procedural for now: pips along the tile's bottom edge. Tier
-    // sprites would mean three variants per tower, which is its own milestone.
-    if (tower.tier > 1) {
-      const pips = tower.tier - 1;
-      const width = pips * 3 - 1;
-      const py = tower.y * VIRTUAL_TILE + VIRTUAL_TILE - 3;
-      const px = Math.round(cx - width / 2);
-      // Dark backing so the pips read over the sprite they sit on - the AES
-      // Turret is 30px in a 32px tile and leaves them nowhere clear to land.
-      ctx.fillStyle = palette.background;
-      ctx.fillRect(px - 1, py - 1, width + 2, 4);
-      ctx.fillStyle = TOWER_RING[tower.kind];
-      for (let i = 0; i < pips; i++) {
-        ctx.fillRect(px + i * 3, py, 2, 2);
-      }
     }
 
     if (tower.slowMultiplier !== undefined) {

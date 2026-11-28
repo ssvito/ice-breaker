@@ -166,7 +166,27 @@ function zeroDay(frame) {
 
 // --- Towers (top-down) -------------------------------------------------------
 
-function firewallNode(frame) {
+/**
+ * The tier tell, and **one vocabulary for all four towers** so it is learned once: tier 2
+ * adds four bright studs at the compass points, tier 3 adds the four diagonals and
+ * brightens the core. Studs are *added detail*, which is what the Sprite Spec leaves for
+ * tier - silhouette already encodes function (dish = aura, barrel = single-target), and a
+ * tier that changed the outline would start overwriting what the shape is for.
+ *
+ * 2x2 and white with no outline: the brightest thing on any tower, so a maxed board reads
+ * as a maxed board from across the screen rather than on inspection.
+ */
+function studs(g, cx, cy, r, tier) {
+  if (tier < 2) return;
+  const angles = tier >= 3 ? [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4) : [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
+  for (const a of angles) {
+    const x = Math.round(cx + Math.cos(a) * r - 0.5);
+    const y = Math.round(cy + Math.sin(a) * r - 0.5);
+    fillRect(g, x, y, x + 1, y + 1, 'W');
+  }
+}
+
+function firewallNode(frame, tier = 1) {
   const g = grid(28, 28);
   const flash = frame === 1;
   // pin nubs
@@ -190,10 +210,14 @@ function firewallNode(frame) {
       px(g, x, y, mortarLine || vjoint ? mortar : brick);
     }
   }
+  // Square, so the studs sit on the frame rather than on a circle: compass points are the
+  // edge midpoints, and the diagonals are the corners.
+  if (tier >= 2) for (const [x, y] of [[13, 2], [13, 24], [2, 13], [24, 13]]) fillRect(g, x, y, x + 1, y + 1, 'W');
+  if (tier >= 3) for (const [x, y] of [[2, 2], [24, 2], [2, 24], [24, 24]]) fillRect(g, x, y, x + 1, y + 1, 'W');
   return toStrings(g);
 }
 
-function idsScanner() {
+function idsScanner(tier = 1) {
   const g = grid(28, 28);
   const cx = 13.5;
   const cy = 13.5;
@@ -201,11 +225,12 @@ function idsScanner() {
   ring(g, cx, cy, 13.6, 12.4, 'k');
   ring(g, cx, cy, 10, 8.5, 'b');
   ring(g, cx, cy, 6, 4.5, 'b');
-  disc(g, cx, cy, 2.5, 'w');
+  disc(g, cx, cy, tier >= 3 ? 3.2 : 2.5, tier >= 3 ? 'W' : 'w');
+  studs(g, cx, cy, 11.3, tier);
   return toStrings(g);
 }
 
-function honeypot() {
+function honeypot(tier = 1) {
   const g = grid(24, 24);
   const cx = 11.5;
   const cy = 11.5;
@@ -214,11 +239,12 @@ function honeypot() {
   ring(g, cx, cy, 9, 7.5, 'A');
   ring(g, cx, cy, 6, 4.5, 'A');
   disc(g, cx, cy, 3, 'a');
-  disc(g, cx, cy, 1.5, 'A'); // lure glow
+  disc(g, cx, cy, tier >= 3 ? 2.2 : 1.5, tier >= 3 ? 'W' : 'A'); // lure glow
+  studs(g, cx, cy, 8.3, tier);
   return toStrings(g);
 }
 
-function aesTurret(frame) {
+function aesTurret(frame, tier = 1) {
   const g = grid(30, 30);
   const flash = frame === 1;
   const cx = 14.5;
@@ -226,13 +252,16 @@ function aesTurret(frame) {
   disc(g, cx, cy, 13, 'r'); // base
   ring(g, cx, cy, 13.6, 12.4, 'k');
   ring(g, cx, cy, 12, 10.5, 'R'); // bevel
+  // On the bevel, and drawn before the barrel so the stud at six o'clock is under it:
+  // the barrel is the silhouette, and nothing added for a tier is allowed to cut it.
+  studs(g, cx, cy, 11.3, tier);
   // barrel pointing down (+y)
   fillRect(g, 12, 13, 17, 29, 'S');
   strokeRect(g, 12, 13, 17, 29, 'k');
   fillRect(g, 14, 14, 15, 29, flash ? 'A' : 'k'); // bore
   // hub
   disc(g, cx, cy, 5, 'k');
-  disc(g, cx, cy, 3, flash ? 'W' : 'R');
+  disc(g, cx, cy, 3, flash || tier >= 3 ? 'W' : 'R');
   // muzzle flash
   if (flash) {
     disc(g, 14.5, 29, 3, 'A');
@@ -459,6 +488,16 @@ const SPRITES = {
   idsScanner: { w: 28, h: 28, frames: [idsScanner()] },
   honeypot: { w: 24, h: 24, frames: [honeypot()] },
   aesTurret: { w: 30, h: 30, frames: [aesTurret(0), aesTurret(1)] },
+  // Tiers 2 and 3. Tier 1 keeps the plain name, because the build menu, the placement
+  // ghost and the gallery all draw a tower that has not been upgraded yet.
+  firewallNodeT2: { w: 28, h: 28, frames: [firewallNode(0, 2), firewallNode(1, 2)] },
+  firewallNodeT3: { w: 28, h: 28, frames: [firewallNode(0, 3), firewallNode(1, 3)] },
+  idsScannerT2: { w: 28, h: 28, frames: [idsScanner(2)] },
+  idsScannerT3: { w: 28, h: 28, frames: [idsScanner(3)] },
+  honeypotT2: { w: 24, h: 24, frames: [honeypot(2)] },
+  honeypotT3: { w: 24, h: 24, frames: [honeypot(3)] },
+  aesTurretT2: { w: 30, h: 30, frames: [aesTurret(0, 2), aesTurret(1, 2)] },
+  aesTurretT3: { w: 30, h: 30, frames: [aesTurret(0, 3), aesTurret(1, 3)] },
   projectile: { w: 3, h: 3, frames: [projectile()] },
   projectileAes: { w: 5, h: 5, frames: [projectileAes()] },
   spawnPort: { w: 24, h: 24, frames: [spawnPort()] },
