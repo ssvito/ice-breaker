@@ -1,7 +1,7 @@
 import { canUpgrade, MAX_TIER, revealingTowerKinds, sellValue, towerStats, upgradeCost } from './tower.ts';
 import type { Tower, TowerKind } from './tower.ts';
 import { enemyStats, enemyTraits } from './enemy.ts';
-import type { Enemy, EnemyTraits } from './enemy.ts';
+import type { Enemy, EnemyKind, EnemyTraits } from './enemy.ts';
 import { countdownSeconds } from './wave.ts';
 import type { WavePreview } from './wave.ts';
 
@@ -49,6 +49,45 @@ const TRAIT_ROWS: ((traits: EnemyTraits) => [label: string, value: string] | nul
       ? ['SEEN BY', revealingTowerKinds().map((kind) => towerStats(kind).name).join(' / ')]
       : null,
 ];
+
+/**
+ * What a trait *asks*, in the fewest words that still name the answer. The rows above
+ * say what an enemy is; this says what to do about it, and it is the one place the
+ * console teaches rather than reads out - the first-run hint, in the mainframe's own
+ * voice instead of a tutorial's.
+ *
+ * Derived from `EnemyTraits` like the rows, so a trait added to `enemy.ts` without a
+ * line here simply asks nothing yet, and towers are named by the first word of their
+ * own name so a renamed tower renames its hint. The ordinary enemy asks nothing: a WORM
+ * is the baseline every other question is read against.
+ */
+const TRAIT_QUESTIONS: ((traits: EnemyTraits) => string | null)[] = [
+  (traits) => (traits.stealth ? `NEEDS ${revealingTowerKinds().map(shortTowerName).join('/')}` : null),
+  (traits) => (traits.immuneTo ? `NOT ${shortTowerName(traits.immuneTo)}` : null),
+  (traits) => (traits.armor ? 'BIG HITS' : null),
+  (traits) => (traits.fixedMovement ? 'NO SLOW' : null),
+  (traits) => (traits.splitsInto ? 'KILL EARLY' : null),
+];
+
+function shortTowerName(kind: TowerKind): string {
+  return towerStats(kind).name.split(' ')[0];
+}
+
+/**
+ * The wave's questions as one line: `ROOTKIT: NEEDS IDS · PACKER: BIG HITS`. Empty for
+ * a wave of plain kinds, so the line is only ever on screen when it has something to
+ * teach - the countdown, which the early-call bonus already makes worth reading, is the
+ * one moment the player can still act on it.
+ */
+export function waveQuestion(composition: readonly { kind: EnemyKind }[]): string {
+  const parts: string[] = [];
+  for (const { kind } of composition) {
+    const traits = enemyTraits(kind);
+    const asks = TRAIT_QUESTIONS.map((read) => read(traits)).filter((text) => text !== null);
+    if (asks.length > 0) parts.push(`${enemyStats(kind).name}: ${asks.join(', ')}`);
+  }
+  return parts.join(' · ');
+}
 
 export interface TowerPanel {
   /** The console's root box. Exposed so its owner can measure it - the console is
@@ -173,6 +212,12 @@ export function createTowerPanel(handlers: TowerPanelHandlers, host: HTMLElement
     statList.appendChild(cell);
     return { cell, label, value, next };
   });
+
+  // Full width under the stats, and only ever filled by a wave reading.
+  const question = document.createElement('div');
+  question.className = 'panel-question';
+  question.hidden = true;
+  body.appendChild(question);
 
   const actions = document.createElement('div');
   actions.className = 'panel-actions';
@@ -381,6 +426,9 @@ export function createTowerPanel(handlers: TowerPanelHandlers, host: HTMLElement
     if (preview.scale.hp > 1 && row < STAT_COUNT) setStat(row++, 'HARDENED', `${preview.scale.hp}x`);
     if (preview.scale.speed > 1 && row < STAT_COUNT) setStat(row++, 'ACCELERATED', `${preview.scale.speed}x`);
     clearStatsFrom(row);
+
+    question.textContent = waveQuestion(preview.composition);
+    question.hidden = question.textContent === '';
   }
 
   // Same argument as the stats signature below, on the two values that change least
@@ -448,6 +496,7 @@ export function createTowerPanel(handlers: TowerPanelHandlers, host: HTMLElement
       signature = stamp;
 
       root.hidden = false;
+      question.hidden = true;
       if (target?.kind === 'tower') renderSelected(target.tower, cycles);
       else if (target?.kind === 'enemy') renderEnemy(target.enemy);
       else if (preview) renderWave(preview);

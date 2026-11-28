@@ -622,6 +622,18 @@ canvas {
   text-shadow: 0 0 6px rgba(255, 226, 125, 0.4);
 }
 
+/* What the coming wave asks. Amber, the console's "look at this", because it is the
+   one line in the readout that tells the player to do something. */
+.panel-question {
+  padding: 0 8px 6px;
+  color: #ffe27d;
+  text-shadow: 0 0 6px rgba(255, 226, 125, 0.4);
+}
+
+.panel-question[hidden] {
+  display: none;
+}
+
 .panel-actions {
   display: flex;
   gap: 6px;
