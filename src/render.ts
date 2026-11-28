@@ -240,6 +240,65 @@ export function drawEnemies(
     drawSprite(ctx, enemy.kind as SpriteName, frame, pos.x * VIRTUAL_TILE, pos.y * VIRTUAL_TILE, orientation);
     if (ghost) ctx.globalAlpha = 1;
   }
+
+  // A second pass rather than inside the first, so a bar is never painted over by the
+  // sprite of the enemy walking behind it: on a busy trace the bars are the reading,
+  // and the sprites are only where to look.
+  for (const enemy of enemies) drawHealthBar(ctx, enemy, waypoints);
+}
+
+/** Thickness of the health bar's fill, in virtual pixels. */
+const HEALTH_BAR_HEIGHT = 2;
+/** Floor on a bar's width: a Packet Sniffer is 10 pixels long and its bar still has to read. */
+const HEALTH_BAR_MIN_WIDTH = 10;
+/** Gap between the bottom of an enemy's square bounding box and its bar. */
+const HEALTH_BAR_GAP = 3;
+const HEALTH_BAR_FILL = '#39ff88';
+const HEALTH_BAR_BACK = 'rgba(10, 14, 20, 0.85)';
+
+/**
+ * Filled pixels of an enemy's health bar out of `width`, or `null` for no bar at all.
+ *
+ * **No bar until the first hit.** A wave walking in at full health is the normal state
+ * of the board, and drawing a full bar under every one of them is a wall of identical
+ * lines that says nothing - the bar exists to answer "is this one going to make it", and
+ * that question only starts once something has shot at it.
+ *
+ * Rounded **up**, so anything still alive shows at least one pixel. A bar that reads
+ * empty under an enemy that is still walking is a bar lying about the one fact it
+ * carries.
+ */
+export function healthBarFill(enemy: Enemy, width: number): number | null {
+  if (enemy.removed || enemy.hp >= enemy.maxHp || enemy.hp <= 0) return null;
+  return Math.ceil((width * enemy.hp) / enemy.maxHp);
+}
+
+/**
+ * Under the enemy and square to the board, whatever way the sprite is facing: the
+ * width is the sprite's *larger* side - the same reason the selection box is square -
+ * so a Worm turning a corner does not change the length of its own bar mid-reading.
+ * Ghosted with the sprite, so a stealthed enemy does not announce itself by its bar.
+ */
+function drawHealthBar(ctx: CanvasRenderingContext2D, enemy: Enemy, waypoints: GridPos[]): void {
+  const { w, h } = spriteSize(enemy.kind as SpriteName);
+  const side = Math.max(w, h);
+  const width = Math.max(side, HEALTH_BAR_MIN_WIDTH);
+  const fill = healthBarFill(enemy, width);
+  if (fill === null) return;
+
+  const pos = positionAlongPath(waypoints, enemy.distance);
+  const left = Math.round(pos.x * VIRTUAL_TILE - width / 2);
+  const top = Math.round(pos.y * VIRTUAL_TILE + side / 2 + HEALTH_BAR_GAP);
+
+  const ghost = isHidden(enemy);
+  if (ghost) ctx.globalAlpha = HIDDEN_ALPHA;
+  // One pixel of dark backing on every side, so the bar reads over the cyan trace and
+  // over whatever sprite it lands on, and the empty part still says how long it was.
+  ctx.fillStyle = HEALTH_BAR_BACK;
+  ctx.fillRect(left - 1, top - 1, width + 2, HEALTH_BAR_HEIGHT + 2);
+  ctx.fillStyle = HEALTH_BAR_FILL;
+  ctx.fillRect(left, top, fill, HEALTH_BAR_HEIGHT);
+  if (ghost) ctx.globalAlpha = 1;
 }
 
 /**
