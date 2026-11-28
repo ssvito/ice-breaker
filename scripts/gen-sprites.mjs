@@ -406,6 +406,43 @@ function spawnPortCall(lit) {
   return toStrings(g);
 }
 
+/**
+ * The board's own numerals: a 3x5 font with a one-pixel dark outline, so a number reads
+ * over the cyan trace and over whatever sprite it floats past. Drawn as sprites rather
+ * than with `fillText` because the world canvas is virtual-resolution - text there is a
+ * few blurred pixels upscaled into mush, while a glyph is as crisp as every sprite next
+ * to it, and turns with the board the same way the spawn port's chevrons do.
+ *
+ * One sprite, one frame per character: frame 0 is '+', frames 1 to 10 are the digits 0
+ * to 9. Amber, because Cycles are amber everywhere else they are printed.
+ */
+const GLYPH_CHARS = '+0123456789';
+const GLYPH_ROWS = {
+  '+': ['...', '.#.', '###', '.#.', '...'],
+  0: ['###', '#.#', '#.#', '#.#', '###'],
+  1: ['.#.', '##.', '.#.', '.#.', '###'],
+  2: ['###', '..#', '###', '#..', '###'],
+  3: ['###', '..#', '.##', '..#', '###'],
+  4: ['#.#', '#.#', '###', '..#', '..#'],
+  5: ['###', '#..', '###', '..#', '###'],
+  6: ['###', '#..', '###', '#.#', '###'],
+  7: ['###', '..#', '.#.', '.#.', '.#.'],
+  8: ['###', '#.#', '###', '#.#', '###'],
+  9: ['###', '#.#', '###', '..#', '###'],
+};
+function glyph(ch) {
+  const g = grid(5, 7);
+  const rows = GLYPH_ROWS[ch];
+  const lit = (x, y) => rows[y]?.[x] === '#';
+  for (let y = -1; y <= 5; y++) {
+    for (let x = -1; x <= 3; x++) {
+      if (lit(x, y)) px(g, x + 1, y + 1, 'a');
+      else if ([-1, 0, 1].some((dy) => [-1, 0, 1].some((dx) => lit(x + dx, y + dy)))) px(g, x + 1, y + 1, 'k');
+    }
+  }
+  return toStrings(g);
+}
+
 // --- Assemble ----------------------------------------------------------------
 
 const SPRITES = {
@@ -427,6 +464,7 @@ const SPRITES = {
   spawnPort: { w: 24, h: 24, frames: [spawnPort()] },
   spawnPortCall: { w: 24, h: 24, frames: [spawnPortCall(0), spawnPortCall(1)] },
   core: { w: 48, h: 48, frames: [core()] },
+  glyph: { w: 5, h: 7, frames: [...GLYPH_CHARS].map(glyph) },
 };
 
 // Validate dimensions before writing.

@@ -20,8 +20,15 @@ import { createProjectile, stepProjectile } from './projectile.ts';
 import type { Projectile } from './projectile.ts';
 import { createSpawner, nextWavePreview, stepSpawner, waveNumber, waveScale } from './wave.ts';
 import type { Spawner } from './wave.ts';
-import { createGlitchBurst, stepParticle } from './effects.ts';
-import type { GlitchParticle } from './effects.ts';
+import { createGlitchBurst, stepFloater, stepParticle } from './effects.ts';
+import type { CycleFloater, GlitchParticle } from './effects.ts';
+
+/**
+ * How long a landed hit lights the enemy it landed on. A touch longer than the tower's
+ * own muzzle flash, because the tower flash is one sprite the eye is already on and the
+ * hit is somewhere along a busy trace - it has to survive a glance arriving late.
+ */
+const HIT_FLASH_MS = 110;
 import type { SpritePixel } from './sprites.ts';
 import type { LoggedAction, LoggedLeak } from './run-log.ts';
 
@@ -64,6 +71,7 @@ export interface GameState {
   towers: Tower[];
   projectiles: Projectile[];
   particles: GlitchParticle[];
+  floaters: CycleFloater[];
   /** Tiles already holding a tower. Kept alongside `towers` so placement is a lookup, not a scan. */
   occupied: Set<string>;
 
@@ -157,6 +165,7 @@ export function createGameState(level: LevelData, options: GameOptions = {}): Ga
     towers: [],
     projectiles: [],
     particles: [],
+    floaters: [],
     occupied: new Set(),
 
     spawner: createSpawner(),
@@ -344,6 +353,7 @@ export function stepGame(state: GameState, dtMs: number, hooks: GameHooks = {}):
 
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const enemy = state.enemies[i];
+    if (enemy.hitFlashMs > 0) enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
     const reachedCore = stepEnemy(enemy, dtMs, state.pathLength, slowFactor.get(enemy) ?? 1);
     if (!reachedCore) continue;
 
@@ -382,10 +392,14 @@ export function stepGame(state: GameState, dtMs: number, hooks: GameHooks = {}):
     const hit = stepProjectile(projectile, dtMs, targetPos);
     if (!hit) continue;
 
-    projectile.target.hp -= damageTaken(projectile.target.kind, projectile.damage);
+    const taken = damageTaken(projectile.target.kind, projectile.damage);
+    projectile.target.hp -= taken;
+    if (taken > 0) projectile.target.hitFlashMs = HIT_FLASH_MS;
     if (projectile.target.hp <= 0) {
       projectile.target.removed = true;
       state.cycles += projectile.target.reward;
+      const killPos = positionAlongPath(waypoints, projectile.target.distance);
+      state.floaters.push({ x: killPos.x, y: killPos.y, amount: projectile.target.reward, ageMs: 0 });
       const idx = state.enemies.indexOf(projectile.target);
       if (idx !== -1) state.enemies.splice(idx, 1);
 
@@ -427,6 +441,10 @@ export function stepGame(state: GameState, dtMs: number, hooks: GameHooks = {}):
    */
   if (state.status === 'playing' && state.spawner.state === 'done' && state.enemies.length === 0) {
     state.status = 'won';
+  }
+
+  for (let i = state.floaters.length - 1; i >= 0; i--) {
+    if (!stepFloater(state.floaters[i], dtMs)) state.floaters.splice(i, 1);
   }
 
   for (let i = state.particles.length - 1; i >= 0; i--) {

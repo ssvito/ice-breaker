@@ -5,6 +5,7 @@ import type { GridPos } from './map.ts';
 import { boardRect, clearDisplay, createViewport, fitViewport, present, clientToGrid, clientToWorld } from './canvas.ts';
 import {
   prerenderBoard,
+  drawCycleFloaters,
   drawEnemies,
   drawSpawnPort,
   drawGlitchParticles,
@@ -863,6 +864,7 @@ function startGame(): void {
       if (selection?.kind === 'enemy') drawEnemySelection(worldCtx, selection.enemy, runMap.waypoints);
       drawProjectiles(worldCtx, state.projectiles);
       drawGlitchParticles(worldCtx, state.particles);
+      drawCycleFloaters(worldCtx, state.floaters, viewport.rotated);
       if (hoverTile && selectedTowerKind && state.status === 'playing') {
         drawPlacementPreview(
           worldCtx,

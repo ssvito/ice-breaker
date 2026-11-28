@@ -4,8 +4,8 @@ import type { GridPos, LevelData } from './map.ts';
 import { positionAlongPath, directionAlongPath, rasterizePath } from './map.ts';
 import type { Tower, TowerKind } from './tower.ts';
 import type { Projectile } from './projectile.ts';
-import { particleAlpha } from './effects.ts';
-import type { GlitchParticle } from './effects.ts';
+import { FLOATER_LIFETIME_MS, particleAlpha } from './effects.ts';
+import type { CycleFloater, GlitchParticle } from './effects.ts';
 import { VIRTUAL_TILE, displayedSize } from './canvas.ts';
 import type { Viewport } from './canvas.ts';
 import { drawSprite, spriteSize } from './sprites.ts';
@@ -238,6 +238,14 @@ export function drawEnemies(
     const ghost = isHidden(enemy);
     if (ghost) ctx.globalAlpha = HIDDEN_ALPHA;
     drawSprite(ctx, enemy.kind as SpriteName, frame, pos.x * VIRTUAL_TILE, pos.y * VIRTUAL_TILE, orientation);
+    if (enemy.hitFlashMs > 0) {
+      // The same sprite again, added onto itself: every lit pixel brightens and nothing
+      // outside the silhouette changes, so the flash is the enemy's own shape rather
+      // than a box around it - and costs no second set of sprites.
+      ctx.globalCompositeOperation = 'lighter';
+      drawSprite(ctx, enemy.kind as SpriteName, frame, pos.x * VIRTUAL_TILE, pos.y * VIRTUAL_TILE, orientation);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     if (ghost) ctx.globalAlpha = 1;
   }
 
@@ -454,4 +462,45 @@ export function drawEndScreen(
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
+}
+
+/** Glyph frame for a character: 0 is '+', 1 to 10 are the digits. */
+const GLYPH_FRAME: Record<string, number> = Object.fromEntries([...'+0123456789'].map((ch, i) => [ch, i]));
+/** Advance between glyphs: 3 lit pixels and 1 of gap, the outlines overlapping in it. */
+const GLYPH_ADVANCE = 4;
+/** How far a floater rises over its life, in virtual pixels. */
+const FLOATER_RISE = 12;
+
+/**
+ * Each kill's `+N`, rising and fading where it was earned.
+ *
+ * Upright on screen whichever way the board is blitted, for the reason the spawn port's
+ * chevrons are: on a turned board the world is drawn a quarter turn counterclockwise, so
+ * screen-right is world +y and screen-up is world +x, and a number laid out along the
+ * world's own axes would read sideways and float off to the left.
+ *
+ * Opaque for the first half of its life and fading through the second: the number has
+ * to be read before it is allowed to go.
+ */
+export function drawCycleFloaters(ctx: CanvasRenderingContext2D, floaters: CycleFloater[], rotated: boolean): void {
+  const across = rotated ? { x: 0, y: 1 } : { x: 1, y: 0 };
+  const up = rotated ? { x: 1, y: 0 } : { x: 0, y: -1 };
+  const turn = rotated ? Math.PI / 2 : 0;
+
+  for (const floater of floaters) {
+    const t = floater.ageMs / FLOATER_LIFETIME_MS;
+    ctx.globalAlpha = t < 0.5 ? 1 : Math.max(0, 1 - (t - 0.5) * 2);
+
+    const text = `+${floater.amount}`;
+    const rise = FLOATER_RISE * t;
+    const start = -((text.length - 1) * GLYPH_ADVANCE) / 2;
+    const ox = floater.x * VIRTUAL_TILE + up.x * rise;
+    const oy = floater.y * VIRTUAL_TILE + up.y * rise;
+    for (let i = 0; i < text.length; i++) {
+      const offset = start + i * GLYPH_ADVANCE;
+      // Rounded per glyph so the font stays on the pixel grid while it rises.
+      drawSprite(ctx, 'glyph', GLYPH_FRAME[text[i]], Math.round(ox + across.x * offset), Math.round(oy + across.y * offset), turn);
+    }
+  }
+  ctx.globalAlpha = 1;
 }

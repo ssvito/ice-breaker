@@ -56,3 +56,28 @@ export function stepParticle(particle: GlitchParticle, dtMs: number): boolean {
 export function particleAlpha(particle: GlitchParticle): number {
   return Math.max(0, 1 - particle.ageMs / PARTICLE_LIFETIME_MS);
 }
+
+/**
+ * A kill's bounty, floating up from where it was earned. The HUD already says the total;
+ * this says *which kill paid what*, which is the half the HUD cannot - a Trojan worth
+ * eight next to a Sniffer worth one is the economy explaining itself.
+ *
+ * Unlike the glitch burst this needs no hook and draws no random number, so it lives in
+ * the simulation unconditionally and the determinism gate compares it like any other
+ * field. Position is in grid units; which way is "up" is the renderer's business,
+ * because on a turned board it is not the world's -y.
+ */
+export interface CycleFloater {
+  x: number;
+  y: number;
+  amount: number;
+  ageMs: number;
+}
+
+export const FLOATER_LIFETIME_MS = 700;
+
+/** Advances a floater; returns false once it has expired. */
+export function stepFloater(floater: CycleFloater, dtMs: number): boolean {
+  floater.ageMs += dtMs;
+  return floater.ageMs < FLOATER_LIFETIME_MS;
+}

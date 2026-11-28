@@ -56,6 +56,12 @@ export interface Enemy {
    * ask rather than this field.
    */
   revealed: boolean;
+  /**
+   * Milliseconds left on the flash a landed hit paints. Set only by a hit that took HP,
+   * so a PACKER shrugging off a tier-1 Firewall does not flash - the absence of the
+   * flash is the board saying "that did nothing", which is the PACKER's whole question.
+   */
+  hitFlashMs: number;
   removed: boolean; // left play, either killed or reached the core
 }
 
@@ -189,6 +195,7 @@ export function createEnemy(kind: EnemyKind, scale: WaveScale = BASE_SCALE): Ene
     coreDamage: stats.coreDamage,
     scale,
     revealed: false,
+    hitFlashMs: 0,
     removed: false,
   };
 }
